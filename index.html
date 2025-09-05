@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧠 인터랙티브 영어 표현 학습 앱</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #F8F7F4; /* Soft Ivory */
+            color: #4A4A4A; /* Dark Gray */
+        }
+        
+        /* 반응형 카드 컨테이너 */
+        #card-container {
+            display: grid;
+            gap: 1rem;
+            grid-template-columns: 1fr; /* 기본: 1열 */
+        }
+        
+        /* 태블릿 이상: 2열 */
+        @media (min-width: 640px) {
+            #card-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1.5rem;
+            }
+        }
+        
+        /* 데스크탑 이상: 3열 */
+        @media (min-width: 768px) {
+            #card-container {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+        
+        /* 큰 데스크탑: 4열 */
+        @media (min-width: 1024px) {
+            #card-container {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+        
+        /* 매우 큰 화면: 5열 */
+        @media (min-width: 1280px) {
+            #card-container {
+                grid-template-columns: repeat(5, 1fr);
+            }
+        }
+        
+        /* 초대형 화면: 6열 */
+        @media (min-width: 1536px) {
+            #card-container {
+                grid-template-columns: repeat(6, 1fr);
+            }
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .flashcard {
+            perspective: 1000px;
+            cursor: pointer;
+            height: 350px;
+            width: 100%; /* 너비 고정으로 위치 이동 방지 */
+        }
+        .flashcard-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            transform-origin: center center; /* 중앙 기준으로 회전 */
+        }
+        .flashcard.flipped .flashcard-inner {
+            transform: rotateY(180deg);
+        }
+        .flashcard-front, .flashcard-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            border: 1px solid #EAEAEA;
+            box-sizing: border-box; /* 패딩 포함한 크기 계산 */
+        }
+        .flashcard-front {
+            background: linear-gradient(135deg, #FFF8E1 0%, #F3E5F5 50%, #E8F5E8 100%); /* 파스텔 그라데이션 */
+            justify-content: space-between; /* 위아래 공간 분배 */
+            align-items: center;
+            text-align: center;
+        }
+        .flashcard-back {
+            background: linear-gradient(135deg, #E3F2FD 0%, #F1F8E9 50%, #FFF3E0 100%); /* 파스텔 그라데이션 */
+            transform: rotateY(180deg);
+            justify-content: flex-start;
+            overflow-y: auto;
+            text-align: left;
+        }
+        .filter-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .filter-btn.active {
+            background-color: #8D9EFF; /* Vibrant Blue */
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(141, 159, 255, 0.3);
+        }
+        .filter-btn:hover:not(.active) {
+            background-color: #F0F0F0;
+        }
+        .tip-item {
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+        .tip-item:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-black text-[#3D405B] mb-2">🧠 Memory Master English</h1>
+            <p class="text-lg text-gray-600">연상 암기법으로 완성하는 영어 문장</p>
+        </header>
+
+        <section id="dashboard" class="mb-12">
+            <h2 class="text-2xl font-bold text-center text-[#3D405B] mb-3">학습 데이터 대시보드</h2>
+            <p class="text-center text-gray-500 mb-8 max-w-3xl mx-auto">
+                새로 추가된 39개의 문장을 분석한 결과입니다. 주제별 분포와 문장 난이도를 파악하여 학습 계획을 세워보세요.
+            </p>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white/70 backdrop-blur-sm rounded-lg shadow-md p-4">
+                    <h3 class="text-lg font-bold text-center mb-4">주제별 문장 분포</h3>
+                    <div class="chart-container">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white/70 backdrop-blur-sm rounded-lg shadow-md p-4">
+                    <h3 class="text-lg font-bold text-center mb-4">문장 길이(난이도) 분석</h3>
+                    <div class="chart-container">
+                        <canvas id="difficultyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="learning-zone">
+            <h2 class="text-2xl font-bold text-center text-[#3D405B] mb-3">학습 카드 🎯</h2>
+            <p class="text-center text-gray-500 mb-8 max-w-3xl mx-auto">
+                아래 필터로 학습할 주제를 선택하세요. 카드를 클릭하면 영어 표현과 암기 비법이 나타납니다.
+            </p>
+            <div id="filters" class="flex flex-wrap justify-center gap-3 mb-8">
+                <!-- Filter buttons will be inserted here -->
+            </div>
+            <div id="card-container">
+                <!-- Flashcards will be inserted here -->
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const sentenceData = [
+            {id: 307, category: '자기계발', eng: 'I can articulate my emotions more clearly.', kor: '내 감정을 보다 구체적으로 표현할 수 있다.', tips: {association: '`articulate`: "아티스트처럼 큐레이팅하다!" 내 감정을 예술 작품처럼 섬세하게 설명하는 모습.', visualization: '머릿속의 복잡한 감정들이 선명한 색깔의 실타래로 풀려나와 정리되는 이미지.', story: '일기를 꾸준히 쓰다 보니, 친구에게 내 서운한 감정을 화내지 않고 차분히 설명할 수 있게 되었어요.', example: 'He is a highly articulate speaker.'}},
+            {id: 308, category: '자기계발', eng: 'I choose my words more carefully.', kor: '더 신중하게 단어를 고르는 습관이 생겼어요.', tips: {association: '`choose my words`: 단어 가게에서 가장 예쁜 단어(words)를 신중하게 고르는(choose) 모습.', visualization: '문장을 만들기 전에 여러 단어 카드를 늘어놓고 가장 적절한 것을 고르는 장면.', story: '예전에 말실수로 친구와 오해가 생긴 뒤로는, 말하기 전에 한 번 더 생각하는 습관이 생겼어요.', example: 'Choose your words wisely before you speak.'}},
+            {id: 309, category: '경험', eng: 'He entered boot camp last month.', kor: '지난 달에 훈련소에 입소했어요.', tips: {association: '`boot camp`: 군화(boot)를 신고 훈련하는 캠프! 훈련소 그 자체.', visualization: '수많은 군인들이 군화를 신고 흙먼지를 일으키며 훈련하는 모습.', story: '친구가 지난달 훈련소에 들어갔는데, 편지를 보니 많이 힘들지만 잘 적응하고 있대요.', example: 'The new recruits are at boot camp.'}},
+            {id: 310, category: '경험', eng: 'I still vividly remember the trip we took together.', kor: '함께 다녀왔던 여행추억이 여전히 생생해요.', tips: {association: '`vividly`: "비디오처럼!" 생생하게 기억이 재생되는 모습.', visualization: '머릿속에 컬러풀한 고화질 비디오처럼 여행 장면이 펼쳐지는 이미지.', story: '앨범을 넘기다 친구와 갔던 바다 사진을 보니, 그때의 파도 소리와 웃음소리가 생생하게 기억났어요.', example: 'I vividly recall the day we first met.'}},
+            {id: 311, category: '경험', eng: 'How did you manage to score tickets?', kor: '구하기 힘든 표를 어떻게 구했대요?', tips: {association: '`score tickets`: 축구 경기에서 골(score)을 넣는 것처럼 짜릿하게 티켓을 얻다!', visualization: '수많은 경쟁자들을 제치고 마지막 남은 티켓 한 장을 손에 넣고 환호하는 모습.', story: '인기 콘서트 티켓팅에 실패했는데, 친구가 취소 표를 구했다며 "어떻게 구했어?"라고 놀라서 물어봤어요.', example: 'She managed to score front-row tickets for the show.'}},
+            {id: 312, category: '반응', eng: 'I had no idea.', kor: '금시초문이에요.', tips: {association: '`no idea`: 머릿속에 아이디어 전구(💡)가 전혀 켜지지 않는 상태. 깜깜함.', visualization: '머릿속이 텅 비어 있고 물음표(?)만 떠다니는 이미지.', story: '친구가 "너 이사 간다며?"라고 물었을 때, 전혀 모르는 이야기라 "금시초문인데?"라고 대답했어요.', example: '"Did you know they broke up?" "I had no idea."'}},
+            {id: 313, category: '성향', eng: 'We both like things neat and tidy.', kor: '둘 다 깔끔하고 정돈된 걸 좋아하는 편이에요.', tips: {association: '`neat and tidy`: "니트 앤 타이!" 니트와 타이를 각 맞춰 정리하듯 깔끔한 모습.', visualization: '모든 물건이 각 잡혀 정리된 방, 먼지 하나 없는 모습.', story: '룸메이트와 저는 둘 다 깔끔한 걸 좋아해서 청소 문제로 다툴 일이 없어요.', example: 'Her apartment is always neat and tidy.'}},
+            {id: 314, category: '의견', eng: 'This method works best for us.', kor: '이 방법이 우리에게 가장 좋더라구요.', tips: {association: '`works best`: 이 방법이 우리를 위해 가장 열심히 일한다(works)!', visualization: '톱니바퀴들이 딱 맞아떨어져 부드럽게 돌아가는 기계처럼, 방법이 효과적으로 작동하는 모습.', story: '여러 공부법을 시도해봤는데, 아침에 일찍 일어나 공부하는 게 우리 스터디 그룹에 가장 잘 맞았어요.', example: 'Early morning exercise works best for me.'}},
+            {id: 315, category: '감정', eng: 'Everything felt difficult and overwhelming.', kor: '모든 일이 어렵고 힘들게 느껴졌어요.', tips: {association: '`overwhelming`: 거대한 파도(wave)가 나를 압도하며 덮치는(over) 느낌.', visualization: '처리해야 할 일들이 산더미처럼 쌓여 나를 짓누르는 이미지.', story: '새로운 프로젝트를 맡았을 때, 할 일은 너무 많은데 아는 건 없어서 모든 게 벅차고 힘들게 느껴졌어요.', example: 'The amount of homework was overwhelming.'}},
+            {id: 316, category: '소망', eng: 'I want to experience the local way of life.', kor: '현지 생활방식을 체험하고 싶어요.', tips: {association: '`local way of life`: 현지인(local)들이 살아가는 길(way of life)을 따라가 보는 것.', visualization: '관광지가 아닌, 현지인들이 가는 시장 골목을 걸으며 장을 보는 여행객의 모습.', story: '여행 가면 유명한 곳만 가는 것보다, 아침에 현지인처럼 빵집에 가서 커피를 마시며 그들의 삶을 느껴보고 싶어요.', example: 'Living with a host family helps you experience the local way of life.'}},
+            {id: 317, category: '정보', eng: 'Upcycled food refers to food made from leftover ingredients.', kor: '업사이클 푸드란 남은 재료로 만든 음식을 뜻합니다.', tips: {association: '`Upcycled`: 버려질 재료의 가치를 위로(Up) 끌어올려 새로운 사이클(cycle)을 만드는 것.', visualization: '자투리 채소들이 멋진 요리로 변신하는 마법 같은 장면.', story: '방송에서 못난이 농산물로 맛있는 주스를 만드는 걸 보고 업사이클 푸드에 관심을 갖게 되었어요.', example: 'Upcycled clothing is becoming a new trend.'}},
+            {id: 318, category: '습관', eng: 'I snack on it often.', kor: '간식으로 종종 먹어요.', tips: {association: '`snack on`: 뱀(snake)처럼 가볍게 쓱 먹는 간식!', visualization: '공부하다가 책상 서랍에서 과자를 꺼내 오물오물 먹는 모습.', story: '입이 심심할 때 건강을 생각해서 과자 대신 견과류를 간식으로 자주 먹어요.', example: 'I try to snack on fruits instead of chips.'}},
+            {id: 319, category: '다짐', eng: 'I only want to give my all.', kor: '아낌없이 모두 내어주고 싶어요.', tips: {association: '`give my all`: 내가 가진 모든 것(all)을 주다(give).', visualization: '내 안에 있는 모든 에너지를 빛의 형태로 뿜어내는 모습.', story: '부모님께는 항상 받기만 한 것 같아서, 이제는 제가 가진 모든 것을 아낌없이 드리고 싶어요.', example: 'She gives her all to her children.'}},
+            {id: 320, category: '상황', eng: 'I\'m two months in now.', kor: '이제 두 달째예요.', tips: {association: '`two months in`: 어떤 기간 안(in)으로 두 달만큼 들어와 있는 상태.', visualization: '1년짜리 달리기 트랙에서 두 달 지점을 막 통과하고 있는 모습.', story: '새 회사에 입사한 지 엊그제 같은데, 달력을 보니 벌써 두 달이나 지났어요.', example: 'We are three weeks into the project.'}},
+            {id: 321, category: '관계', eng: 'Before long, she and I were joined at the hip.', kor: '그녀와 저는 곧 껌딱지가 되었습니다.', tips: {association: '`joined at the hip`: 엉덩이(hip)가 붙어(joined) 있는 샴쌍둥이처럼 항상 붙어 다닌다.', visualization: '두 사람이 자석처럼 엉덩이 부분에 붙어서 어디든 함께 다니는 만화적인 이미지.', story: '처음엔 서먹했던 동료와 취미가 같다는 걸 알게 된 후, 금세 친해져서 매일 붙어 다녔어요.', example: 'Those two are always joined at the hip.'}},
+            {id: 322, category: '공감', eng: 'That must have been heartbreaking.', kor: '마음이 너무 아프셨겠어요.', tips: {association: '`heartbreaking`: 심장(heart)이 깨지는(breaking) 듯한 고통.', visualization: '유리처럼 금이 가고 깨지는 하트(💔) 이미지.', story: '친구가 오랫동안 키우던 강아지를 떠나보냈다는 이야기를 듣고, 마음이 찢어질 듯 아팠겠다고 위로해줬어요.', example: 'It was a heartbreaking story.'}},
+            {id: 323, category: '질문', eng: 'What did you do for a living before that?', kor: '전에는 무슨 일 하셨어요.', tips: {association: '`for a living`: 살아가는 것(living)을 위해(for) 하는 일. 즉, 직업.', visualization: '돈을 벌어 밥을 사 먹는, 즉 생계를 유지하는 모습.', story: '카페 사장님과 대화하다가, 이 카페를 열기 전에는 무슨 일을 하셨는지 궁금해서 물어봤어요.', example: 'He writes music for a living.'}},
+            {id: 324, category: '감정', eng: 'Exercising regularly gives me a sense of pride.', kor: '꾸준히 운동을 하면 뿌듯한 느낌이 들어요.', tips: {association: '`sense of pride`: 자부심(pride)이라는 감각(sense)이 느껴지다.', visualization: '운동 계획표에 꾸준히 도장을 찍으며 스스로를 대견하게 여기는 모습.', story: '비 오는 날도 빠지지 않고 헬스장에 다녀온 날이면, 스스로가 자랑스럽고 뿌듯한 기분이 들어요.', example: 'Finishing the marathon gave him a great sense of pride.'}},
+            {id: 325, category: '반응', eng: 'Is there such a thing?', kor: '그런 것도 있어요?', tips: {association: '`such a thing`: \'그러한 것\'이 세상에 존재하는지 묻는 뉘앙스.', visualization: '눈이 동그래져서 "세상에 그런 게 존재한다고?" 하며 놀라는 모습.', story: '친구가 벌레 먹는 식물이 있다고 했을 때, 너무 신기해서 "그런 것도 있어?"라고 되물었어요.', example: 'I\'ve never heard of a blue rose. Is there such a thing?'}},
+            {id: 326, category: '감정', eng: 'It was physically exhausting.', kor: '체력적으로 힘들었어요.', tips: {association: '`physically exhausting`: 육체(physical)의 에너지를 완전히 소진(exhaust)시키는 것.', visualization: '배터리가 방전(0%)된 것처럼 바닥에 완전히 뻗어버린 사람.', story: '이사하는 날, 아침부터 저녁까지 짐을 옮겼더니 정말 체력적으로 너무 힘들었어요.', example: 'Working 12 hours a day is physically exhausting.'}},
+            {id: 327, category: '감정', eng: 'I felt so grateful that I choked up a little.', kor: '너무 고마운 마음에 나도 모르게 울컥하더라구요.', tips: {association: '`choked up`: 감정이 목구멍(throat)을 꽉 막아서(choke) 말이 안 나오는 상태.', visualization: '목에 감정 덩어리가 걸려 울컥하는 모습.', story: '힘들 때 친구가 말없이 다가와 안아주는데, 너무 고마워서 순간 울컥했어요.', example: 'He got choked up during his wedding speech.'}},
+            {id: 328, category: '감정', eng: 'I felt like I was going crazy.', kor: '정말 미칠 지경이었어요.', tips: {association: '`going crazy`: 이성의 끈을 놓고 미쳐가는(crazy) 상태로 향하는(going) 느낌.', visualization: '머리카락을 쥐어뜯으며 혼란스러워하는 모습.', story: '마감은 다가오는데 아이디어가 전혀 떠오르지 않아서 정말 미쳐버릴 것 같았어요.', example: 'The constant noise is driving me crazy.'}},
+            {id: 329, category: '경험', eng: 'I went in for a consultation.', kor: '상담 받으러 갔어요.', tips: {association: '`consultation`: 전문가에게 컨설팅(consult) 받기!', visualization: '의사나 변호사 같은 전문가와 마주 앉아 진지하게 이야기하는 장면.', story: '피부 트러블이 심해져서 해결 방법을 찾으려고 피부과에 상담을 받으러 갔어요.', example: 'You should book a consultation with a financial advisor.'}},
+            {id: 330, category: '감정', eng: 'I felt a lot of pressure at first.', kor: '처음에는 엄청 부담스러웠어요.', tips: {association: '`pressure`: 무거운 돌이 어깨를 꾹 누르는(press) 압박감.', visualization: '어깨에 보이지 않는 무거운 짐을 지고 힘들어하는 모습.', story: '중요한 발표를 처음 맡았을 때, 잘해야 한다는 생각에 부담감이 엄청났어요.', example: 'He is under a lot of pressure at work.'}},
+            {id: 331, category: '의견', eng: 'You can\'t just give up now.', kor: '이제 와서 그냥 포기할 수는 없잖아요.', tips: {association: '`give up`: 가지고 있던 희망을 (위로) 줘 버리다. 즉, 포기하다.', visualization: '결승선 바로 앞에서 주저앉으려는 친구의 등을 밀어주는 모습.', story: '거의 다 왔는데 힘들다고 포기하려는 친구에게 "여기까지 와서 포기할 순 없어!"라고 격려했어요.', example: 'Don\'t give up on your dreams.'}},
+            {id: 332, category: '감정', eng: 'I can\'t express how happy I am.', kor: '얼마나 기쁜지 몰라요.', tips: {association: '`can\'t express`: 말이나 글로 표현(express)할 수 없을 만큼 큰 감정.', visualization: '마음속에서 행복이 폭죽처럼 터져 나오는데 입으로는 표현이 다 안되는 모습.', story: '오랫동안 바라던 시험에 합격했다는 소식을 듣고, 얼마나 기쁜지 말로 다 표현할 수 없었어요.', example: 'I can\'t express how grateful I am for your help.'}},
+            {id: 333, category: '상황', eng: 'It hasn\'t been long.', kor: '얼마 안 되었어요.', tips: {association: '`hasn\'t been long`: 시간이 길게(long) 흐르지 않았다.', visualization: '시간의 흐름을 나타내는 시계의 분침이 아주 조금 움직인 모습.', story: '우리가 사귄 지 얼마나 됐냐는 질문에, "얼마 안 됐어요"라고 수줍게 대답했어요.', example: 'It hasn\'t been long since we moved here.'}},
+            {id: 334, category: '경험', eng: 'I watched it back when I was a kid.', kor: '예~전 어릴 때 그걸 봤어요.', tips: {association: '`back when`: 시간을 거슬러 올라가(back) ~했던 그 시절(when).', visualization: '오래된 앨범을 넘기듯 과거의 한 시점으로 돌아가는 장면.', story: 'TV에서 하는 옛날 만화를 보며 "이거 나 어릴 때 봤던 건데!"하며 추억에 잠겼어요.', example: 'Back when I was in college, I had a part-time job.'}},
+            {id: 335, category: '정보', eng: 'The sequel just came out recently.', kor: '속편이 최근에 나왔어요.', tips: {association: '`sequel`: 시퀀스(sequence)가 이어지는 다음 편!', visualization: '영화 포스터에 숫자 \'2\'가 붙어서 새로 개봉하는 모습.', story: '정말 재미있게 봤던 영화의 속편이 최근에 나와서 바로 보러 갔어요.', example: 'I can\'t wait for the sequel to that movie.'}},
+            {id: 336, category: '감정', eng: 'I was so nervous that I couldn\'t even sleep.', kor: '너무 떨려서 잠을 설쳤어요.', tips: {association: '`nervous`: 신경(nerve)이 곤두서서 예민한 상태.', visualization: '침대에 누웠는데 심장이 쿵쾅거리고 온갖 걱정이 떠올라 잠 못 이루는 모습.', story: '중요한 면접 전날 밤, 너무 떨려서 뒤척이다가 결국 한숨도 못 잤어요.', example: 'She gets nervous before exams.'}},
+            {id: 337, category: '감정', eng: 'It lifts my spirits.', kor: '기분이 좋아져요.', tips: {association: '`lifts my spirits`: 내 영혼/기분(spirits)을 풍선처럼 들어(lifts) 올린다!', visualization: '축 처져 있던 내 기분이 풍선처럼 하늘로 두둥실 떠오르는 모습.', story: '우울할 때 신나는 음악을 들으면 기분이 한결 나아져요.', example: 'A walk in the park always lifts my spirits.'}},
+            {id: 338, category: '정보', eng: 'It covers timely and relevant topics.', kor: '시의성 있고 중요한 주제들을 다룹니다.', tips: {association: '`timely and relevant`: 딱 맞는 시간(timely)에, 딱 관련된(relevant) 주제.', visualization: '현재 시간과 정확히 일치하는 시계(timely)와, 문제의 핵심을 찌르는 화살(relevant).', story: '제가 즐겨 듣는 팟캐스트는 요즘 이슈가 되는 시의적절하고 관련성 높은 주제들을 다뤄서 유익해요.', example: 'The conference will address timely and relevant issues in education.'}},
+            {id: 339, category: '공감', eng: 'I had the exact same thought.', kor: '저도 정확히 같은 생각을 했어요.', tips: {association: '`exact same thought`: 복사기에서 나온 것처럼 정확히(exact) 똑같은(same) 생각.', visualization: '내 머릿속 생각과 친구 머릿속 생각이 데칼코마니처럼 똑같은 이미지.', story: '친구가 "이 영화 좀 지루하다"고 말했을 때, "나도 방금 똑같은 생각 했는데!"라며 맞장구쳤어요.', example: 'A: "We should order pizza." B: "I had the exact same thought!"'}},
+            {id: 340, category: '상황', eng: 'Around this time next year, he will be a college student.', kor: '내년 이맘때쯤에는 아이는 대학생이 되어 있을 거예요.', tips: {association: '`Around this time`: 달력의 오늘 날짜 주변(Around)을 맴도는 느낌.', visualization: '내년 달력의 같은 날짜에 동그라미를 치고 미래의 모습을 상상하는 장면.', story: '고3 아들을 보며 "내년 이맘때는 캠퍼스를 누비는 대학생이 되어 있겠지"라고 생각했어요.', example: 'Around this time last year, we were in Paris.'}},
+            {id: 341, category: '상황', eng: 'He\'s really enjoying school life.', kor: '너무 즐겁게 학교생활을 하고 있어요.', tips: {association: '`enjoying`: 조이(joy)를 느끼는 중!', visualization: '친구들과 웃고 떠들며 활기차게 학교 복도를 걷는 학생의 모습.', story: '아이가 새 학기에 걱정을 많이 했는데, 다행히 친구도 많이 사귀고 즐겁게 학교에 다니고 있어요.', example: 'I\'m really enjoying my new job.'}},
+            {id: 342, category: '의견', eng: 'We are learning more than we are struggling.', kor: '힘든 점보다 더 많이 배우고 있어요.', tips: {association: '`more than`: 힘든 것(struggling)보다 배우는 것(learning)이 더 많다(more).', visualization: '저울의 양쪽에 \'힘듦\'과 \'배움\'을 올려놓았을 때, \'배움\' 쪽으로 기울어지는 모습.', story: '창업 초기라 힘든 점도 많지만, 하루하루 성장하며 배우는 것이 훨씬 더 커서 보람 있어요.', example: 'This job is challenging, but I am learning more than I am struggling.'}},
+            {id: 343, category: '상황', eng: 'We have no choice but to handle everything ourselves.', kor: '어쩔 수 없이 저희 둘이 다 해야 해요.', tips: {association: '`no choice but to`: ~하는 것 외에는(but to) 선택(choice)이 없다.', visualization: '외나무다리 위에 서 있어서 앞으로 나아가는 것 외에 다른 선택지가 없는 상황.', story: '팀원들이 모두 휴가를 가서, 남은 우리 둘이 모든 업무를 처리할 수밖에 없었어요.', example: 'With the car broken, we had no choice but to walk.'}},
+            {id: 344, category: '다짐', eng: 'Anyone can become a better version of themselves.', kor: '누구든지 더 나은 자신이 될 수 있다.', tips: {association: '`better version`: 어제의 나(v1.0)보다 업그레이드된 오늘의 나(v2.0).', visualization: '애벌레가 허물을 벗고 더 아름다운 나비가 되는 모습.', story: '실수를 통해 배우고 꾸준히 노력한다면, 누구든 어제보다 더 나은 자신이 될 수 있다고 믿어요.', example: 'Through continuous learning, you can become a better version of yourself.'}},
+            {id: 345, category: '감정', eng: 'It\'s a calming and healing experience.', kor: '마음을 차분하게 해주고 힐링이 되는 경험이에요.', tips: {association: '`calming and healing`: 잔잔한(calm) 음악으로 상처를 치유(heal)하는 느낌.', visualization: '고요한 숲속에서 햇살을 받으며 명상할 때, 마음의 상처가 치유되는 이미지.', story: '복잡한 일이 있을 때 숲길을 걸으면, 마음이 차분해지고 위로받는 기분이 들어요.', example: 'Yoga can be a very calming and healing experience.'}}
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // 약간의 지연을 두고 차트 초기화
+            setTimeout(() => {
+                const cardContainer = document.getElementById('card-container');
+                const filtersContainer = document.getElementById('filters');
+                
+                const categories = ['전체', ...new Set(sentenceData.map(item => item.category))];
+
+                function renderCards(filter = '전체') {
+                    cardContainer.innerHTML = '';
+                    const filteredData = filter === '전체' ? sentenceData : sentenceData.filter(item => item.category === filter);
+
+                    filteredData.sort((a, b) => a.id - b.id).forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = 'flashcard';
+                        card.innerHTML = `
+                            <div class="flashcard-inner">
+                                <div class="flashcard-front">
+                                    <span class="absolute top-4 left-4 text-sm font-bold text-gray-400">No.${item.id}</span>
+                                    <div class="flex-1 flex items-center justify-center px-2">
+                                        <p class="text-lg md:text-xl font-bold text-center text-gray-800 leading-relaxed">${item.kor}</p>
+                                    </div>
+                                    <div class="text-xs text-gray-400 text-center mb-2">카드를 클릭하여 암기 팁 보기</div>
+                                </div>
+                                <div class="flashcard-back">
+                                    <div class="w-full h-full flex flex-col">
+                                        <div class="mb-3">
+                                            <p class="text-base md:text-lg font-bold text-blue-800 leading-relaxed">${item.eng}</p>
+                                        </div>
+                                        <div class="flex-1 text-xs md:text-sm text-gray-700 space-y-3 overflow-y-auto">
+                                            <div class="tip-item">
+                                                <p><strong class="font-bold text-purple-600">🧠 연상:</strong></p>
+                                                <p class="mt-1 pl-2 leading-snug">${item.tips.association}</p>
+                                            </div>
+                                            <div class="tip-item">
+                                                <p><strong class="font-bold text-green-600">🎨 시각화:</strong></p>
+                                                <p class="mt-1 pl-2 leading-snug">${item.tips.visualization}</p>
+                                            </div>
+                                            <div class="tip-item">
+                                                <p><strong class="font-bold text-orange-600">📖 스토리:</strong></p>
+                                                <p class="mt-1 pl-2 leading-snug">${item.tips.story}</p>
+                                            </div>
+                                            <div class="tip-item">
+                                                <p><strong class="font-bold text-blue-600">💬 예문:</strong></p>
+                                                <p class="mt-1 pl-2 italic leading-snug">${item.tips.example}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        card.addEventListener('click', () => {
+                            card.classList.toggle('flipped');
+                        });
+                        cardContainer.appendChild(card);
+                    });
+                }
+
+                function createFilters() {
+                    categories.forEach(category => {
+                        const button = document.createElement('button');
+                        button.className = 'filter-btn px-4 py-2 bg-white rounded-full shadow-sm font-semibold text-gray-700';
+                        button.textContent = category;
+                        if (category === '전체') {
+                            button.classList.add('active');
+                        }
+                        button.addEventListener('click', () => {
+                            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                            button.classList.add('active');
+                            renderCards(category);
+                        });
+                        filtersContainer.appendChild(button);
+                    });
+                }
+
+                // Chart Logic
+                const categoryCounts = sentenceData.reduce((acc, item) => {
+                    acc[item.category] = (acc[item.category] || 0) + 1;
+                    return acc;
+                }, {});
+
+                const difficultyCounts = sentenceData.reduce((acc, item) => {
+                    const wordCount = item.eng.split(' ').length;
+                    let difficulty;
+                    if (wordCount <= 5) difficulty = '단문(1-5단어)';
+                    else if (wordCount <= 9) difficulty = '중문(6-9단어)';
+                    else difficulty = '장문(10+단어)';
+                    
+                    if (!acc[item.category]) {
+                        acc[item.category] = { '단문(1-5단어)': 0, '중문(6-9단어)': 0, '장문(10+단어)': 0 };
+                    }
+                    acc[item.category][difficulty]++;
+                    return acc;
+                }, {});
+
+                const chartLabels = Object.keys(categoryCounts);
+                const chartColors = ['#B5EAD7', '#FFB7B2', '#FFDAC1', '#E2F0CB', '#C7CEEA', '#F3E6B3', '#D4F1F4'];
+
+                // 차트 캔버스 확인 후 생성
+                const categoryCanvas = document.getElementById('categoryChart');
+                const difficultyCanvas = document.getElementById('difficultyChart');
+
+                if (categoryCanvas && typeof Chart !== 'undefined') {
+                    new Chart(categoryCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: chartLabels,
+                            datasets: [{ 
+                                data: Object.values(categoryCounts), 
+                                backgroundColor: chartColors, 
+                                borderWidth: 2,
+                                borderColor: '#fff'
+                            }]
+                        },
+                        options: { 
+                            responsive: true, 
+                            maintainAspectRatio: false, 
+                            plugins: { 
+                                legend: { 
+                                    position: 'bottom',
+                                    labels: {
+                                        font: {
+                                            family: 'Noto Sans KR'
+                                        }
+                                    }
+                                }
+                            } 
+                        }
+                    });
+                }
+
+                if (difficultyCanvas && typeof Chart !== 'undefined') {
+                    const difficultyLabels = ['단문(1-5단어)', '중문(6-9단어)', '장문(10+단어)'];
+                    new Chart(difficultyCanvas, {
+                        type: 'bar',
+                        data: {
+                            labels: chartLabels,
+                            datasets: difficultyLabels.map((label, index) => ({
+                                label: label,
+                                data: chartLabels.map(cat => difficultyCounts[cat][label] || 0),
+                                backgroundColor: chartColors[index % chartColors.length],
+                                borderColor: chartColors[index % chartColors.length],
+                                borderWidth: 1
+                            }))
+                        },
+                        options: { 
+                            responsive: true, 
+                            maintainAspectRatio: false, 
+                            scales: { 
+                                x: { 
+                                    stacked: true,
+                                    ticks: {
+                                        font: {
+                                            family: 'Noto Sans KR'
+                                        }
+                                    }
+                                }, 
+                                y: { 
+                                    stacked: true, 
+                                    beginAtZero: true,
+                                    ticks: {
+                                        font: {
+                                            family: 'Noto Sans KR'
+                                        }
+                                    }
+                                } 
+                            },
+                            plugins: { 
+                                legend: { 
+                                    position: 'bottom',
+                                    labels: {
+                                        font: {
+                                            family: 'Noto Sans KR'
+                                        }
+                                    }
+                                } 
+                            }
+                        }
+                    });
+                }
+
+                createFilters();
+                renderCards();
+            }, 100); // 100ms 지연
+        });
+    </script>
+</body>
+</html>
